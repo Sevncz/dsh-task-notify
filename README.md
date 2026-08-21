@@ -7,7 +7,8 @@ DeepSeek Harness **宿主级**插件：主会话每轮回复结束后发 macOS �
 ## 安装
 
 ```bash
-cd /Users/aryewen/tcode/github/dsh-task-notify
+git clone https://github.com/Sevncz/dsh-task-notify.git
+cd dsh-task-notify
 ./install.sh
 # 重启 DSH：npx @deepseek-ai/dsh web
 ```
@@ -24,7 +25,7 @@ cd /Users/aryewen/tcode/github/dsh-task-notify
 
 ## 配置
 
-用户 patch（`~/.dsh/profiles/web/cordis.patch.yml`）按 `id` 覆盖整行 config（不是深合并）：
+用户 patch（`$DSH_HOME/profiles/web/cordis.patch.yml`，默认 `~/.dsh`）按 `id` 覆盖整行 config（不是深合并）：
 
 ```yaml
 - id: dsh-task-notify
