@@ -1,0 +1,11 @@
+# dsh-task-notify layer. Host half watches root-session idle edges and
+# fires a macOS notification; client half shows a frame-wide toast.
+- insert:
+    - id: dsh-task-notify
+      name: dsh-task-notify
+      config:
+        enabled: true
+        osNotify: true
+        toast: true
+        sound: Glass
+        notifySubagents: false
