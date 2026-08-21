@@ -7,5 +7,6 @@
         enabled: true
         osNotify: true
         toast: true
+        toastMs: 30000
         sound: Glass
         notifySubagents: false

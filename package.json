@@ -17,11 +17,13 @@
   "files": [
     "lib/index.js",
     "lib/client.js",
+    "bin/hud.swift",
     "cordis.patch.yml",
     "README.md"
   ],
   "scripts": {
-    "link-host-peers": "node scripts/link-host-peers.mjs"
+    "link-host-peers": "node scripts/link-host-peers.mjs",
+    "build-hud": "swiftc -O -o bin/hud bin/hud.swift"
   },
   "dsh": {
     "bundle": {

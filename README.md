@@ -18,8 +18,8 @@ cd /Users/aryewen/tcode/github/dsh-task-notify
 
 - 只提醒**根会话**从 `running` 回到 `idle`（本轮结束）
 - 子代理默认不提醒，避免刷屏
-- macOS：`osascript` 系统通知，声音 `Glass`
-- Web：`shell.overlay` toast，约 7 秒后消失
+- macOS：右上角不抢焦点的浮动 HUD，默认 30 秒后消失，点关闭可提前关掉；`toastMs: 0` 一直留到点掉
+- Web：`shell.overlay` toast，默认同样 30 秒，点击可提前关闭
 - 设置 → Plugins 里可开关：总开关 / 系统通知 / Toast / 子代理
 
 ## 配置
@@ -33,8 +33,9 @@ cd /Users/aryewen/tcode/github/dsh-task-notify
     enabled: true
     osNotify: true
     toast: true
+    toastMs: 30000
     sound: Glass
     notifySubagents: false
 ```
 
-`sound` 设为空字符串可关闭提示音。
+`sound` 设为空字符串可关闭提示音。`toastMs` 同时控制页面 Toast 和系统 HUD 的停留时间，单位毫秒，`0` 表示不自动消失。
