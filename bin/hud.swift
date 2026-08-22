@@ -30,106 +30,153 @@ final class CardView: NSView {
   }
 }
 
-final class CloseButton: NSButton {
-  override func resetCursorRects() {
-    addCursorRect(bounds, cursor: .pointingHand)
+final class HudPanel: NSPanel {
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { false }
+}
+
+final class HudApp: NSObject, NSApplicationDelegate {
+  private let title: String
+  private let body: String
+  private let durationMs: Int
+  private let soundName: String
+  private var panel: HudPanel?
+  private var timer: Timer?
+
+  init(title: String, body: String, durationMs: Int, soundName: String) {
+    self.title = title
+    self.body = body
+    self.durationMs = durationMs
+    self.soundName = soundName
+  }
+
+  @objc func dismiss(_ sender: Any?) {
+    timer?.invalidate()
+    timer = nil
+    panel?.close()
+    panel = nil
+    NSApp.stop(nil)
+    // stop() waits for the next event; poke the loop so we exit immediately.
+    NSApp.postEvent(
+      NSEvent.otherEvent(
+        with: .applicationDefined,
+        location: .zero,
+        modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: 0,
+        context: nil,
+        subtype: 0,
+        data1: 0,
+        data2: 0
+      )!,
+      atStart: true
+    )
+  }
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.setActivationPolicy(.accessory)
+
+    let titleFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
+    let bodyFont = NSFont.systemFont(ofSize: 13, weight: .regular)
+    let width: CGFloat = 360
+    let padX: CGFloat = 16
+    let padY: CGFloat = 14
+    let closeSize: CGFloat = 22
+    let textWidth = width - padX - 12 - closeSize - 12
+    let titleHeight = ceil((title as NSString).boundingRect(
+      with: NSSize(width: textWidth, height: 40),
+      options: [.usesLineFragmentOrigin, .usesFontLeading],
+      attributes: [.font: titleFont]
+    ).height)
+    let bodyHeight = body.isEmpty ? 0 : ceil((body as NSString).boundingRect(
+      with: NSSize(width: textWidth, height: 60),
+      options: [.usesLineFragmentOrigin, .usesFontLeading],
+      attributes: [.font: bodyFont]
+    ).height)
+    let height = max(72, padY + titleHeight + (body.isEmpty ? 0 : 6 + bodyHeight) + padY)
+
+    let screen = NSScreen.main?.visibleFrame ?? .zero
+    let margin: CGFloat = 18
+    let x = screen.origin.x + screen.size.width - width - margin
+    let y = screen.origin.y + screen.size.height - height - margin
+
+    let panel = HudPanel(
+      contentRect: NSRect(x: x, y: y, width: width, height: height),
+      styleMask: [.borderless, .nonactivatingPanel],
+      backing: .buffered,
+      defer: false
+    )
+    panel.level = .statusBar
+    panel.hidesOnDeactivate = false
+    panel.isFloatingPanel = true
+    panel.becomesKeyOnlyIfNeeded = false
+    panel.isReleasedWhenClosed = false
+    panel.hasShadow = true
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+    panel.ignoresMouseEvents = false
+    panel.acceptsMouseMovedEvents = true
+
+    let card = CardView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+    card.wantsLayer = true
+    card.layer?.cornerRadius = 12
+    card.layer?.masksToBounds = true
+    panel.contentView = card
+
+    let titleField = NSTextField(labelWithString: title)
+    titleField.frame = NSRect(x: padX, y: padY, width: textWidth, height: titleHeight)
+    titleField.font = titleFont
+    titleField.textColor = line
+    titleField.lineBreakMode = .byTruncatingTail
+    titleField.maximumNumberOfLines = 1
+    titleField.isSelectable = false
+    card.addSubview(titleField)
+
+    if !body.isEmpty {
+      let bodyField = NSTextField(wrappingLabelWithString: body)
+      bodyField.frame = NSRect(x: padX, y: padY + titleHeight + 6, width: textWidth, height: bodyHeight)
+      bodyField.font = bodyFont
+      bodyField.textColor = ink
+      bodyField.maximumNumberOfLines = 3
+      bodyField.isSelectable = false
+      card.addSubview(bodyField)
+    }
+
+    let close = NSButton(
+      frame: NSRect(x: width - closeSize - 8, y: 8, width: closeSize, height: closeSize)
+    )
+    close.title = "×"
+    close.bezelStyle = .inline
+    close.isBordered = false
+    close.font = NSFont.systemFont(ofSize: 16, weight: .medium)
+    close.contentTintColor = mute
+    close.focusRingType = .none
+    close.target = self
+    close.action = #selector(dismiss(_:))
+    card.addSubview(close)
+
+    let click = NSClickGestureRecognizer(target: self, action: #selector(dismiss(_:)))
+    card.addGestureRecognizer(click)
+
+    self.panel = panel
+    panel.orderFrontRegardless()
+    panel.makeKey()
+
+    if !soundName.isEmpty {
+      NSSound(named: NSSound.Name(soundName))?.play()
+    }
+
+    if durationMs > 0 {
+      timer = Timer.scheduledTimer(withTimeInterval: Double(durationMs) / 1000.0, repeats: false) { [weak self] _ in
+        self?.dismiss(nil)
+      }
+    }
   }
 }
 
 let app = NSApplication.shared
+let delegate = HudApp(title: title, body: body, durationMs: durationMs, soundName: soundName)
+app.delegate = delegate
 app.setActivationPolicy(.accessory)
-
-let titleFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
-let bodyFont = NSFont.systemFont(ofSize: 13, weight: .regular)
-let width: CGFloat = 360
-let padX: CGFloat = 16
-let padY: CGFloat = 14
-let closeSize: CGFloat = 18
-let textWidth = width - padX - 12 - closeSize - 12
-let titleHeight = ceil((title as NSString).boundingRect(
-  with: NSSize(width: textWidth, height: 40),
-  options: [.usesLineFragmentOrigin, .usesFontLeading],
-  attributes: [.font: titleFont]
-).height)
-let bodyHeight = body.isEmpty ? 0 : ceil((body as NSString).boundingRect(
-  with: NSSize(width: textWidth, height: 60),
-  options: [.usesLineFragmentOrigin, .usesFontLeading],
-  attributes: [.font: bodyFont]
-).height)
-let height = max(72, padY + titleHeight + (body.isEmpty ? 0 : 6 + bodyHeight) + padY)
-
-let screen = NSScreen.main?.visibleFrame ?? .zero
-let margin: CGFloat = 18
-let x = screen.origin.x + screen.size.width - width - margin
-let y = screen.origin.y + screen.size.height - height - margin
-
-let panel = NSPanel(
-  contentRect: NSRect(x: x, y: y, width: width, height: height),
-  styleMask: [.borderless, .nonactivatingPanel],
-  backing: .buffered,
-  defer: false
-)
-panel.level = .floating
-panel.hidesOnDeactivate = false
-panel.isFloatingPanel = true
-panel.becomesKeyOnlyIfNeeded = true
-panel.isReleasedWhenClosed = true
-panel.hasShadow = true
-panel.isOpaque = false
-panel.backgroundColor = .clear
-panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-panel.ignoresMouseEvents = false
-
-let card = CardView(frame: NSRect(x: 0, y: 0, width: width, height: height))
-card.wantsLayer = true
-card.layer?.cornerRadius = 12
-card.layer?.masksToBounds = true
-panel.contentView = card
-
-let titleField = NSTextField(labelWithString: title)
-titleField.frame = NSRect(x: padX, y: padY, width: textWidth, height: titleHeight)
-titleField.font = titleFont
-titleField.textColor = line
-titleField.lineBreakMode = .byTruncatingTail
-titleField.maximumNumberOfLines = 1
-card.addSubview(titleField)
-
-if !body.isEmpty {
-  let bodyField = NSTextField(wrappingLabelWithString: body)
-  bodyField.frame = NSRect(x: padX, y: padY + titleHeight + 6, width: textWidth, height: bodyHeight)
-  bodyField.font = bodyFont
-  bodyField.textColor = ink
-  bodyField.maximumNumberOfLines = 3
-  card.addSubview(bodyField)
-}
-
-let close = CloseButton(
-  frame: NSRect(x: width - closeSize - 10, y: 10, width: closeSize, height: closeSize)
-)
-close.title = "×"
-close.bezelStyle = .inline
-close.isBordered = false
-close.font = NSFont.systemFont(ofSize: 14, weight: .medium)
-close.contentTintColor = mute
-close.focusRingType = .none
-close.target = panel
-close.action = #selector(NSPanel.close)
-card.addSubview(close)
-
-panel.orderFrontRegardless()
-
-if !soundName.isEmpty {
-  NSSound(named: NSSound.Name(soundName))?.play()
-}
-
-if durationMs <= 0 {
-  while panel.isVisible {
-    RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-  }
-} else {
-  let deadline = Date().addingTimeInterval(Double(durationMs) / 1000.0)
-  while panel.isVisible && Date() < deadline {
-    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
-  }
-  if panel.isVisible { panel.close() }
-}
+app.run()
